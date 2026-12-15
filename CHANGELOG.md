@@ -3,6 +3,37 @@
 本文件记录 dsh-gitee-chat 的版本变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)；日期为本地（Asia/Shanghai）日期。
 
+## [0.5.7] - 2026-12-15
+
+**适配 DSH 0.3.0-rc.1**。DSH 0.3 要求 Node 24.22.3+、客户端切到 React 19、
+工具执行契约改为批量、WebServer 路由默认要求鉴权；本版把版本声明、开发依赖与
+运行期调用点一起跟到 0.3，**不再支持 0.2.x 宿主**（仓库政策：跟随最新 DSH）。
+
+### 变更
+
+- `engines.dsh` → `^0.3.0-rc.1`、`engines.node` → `^24.22.3 || >=26.13.1`（与宿主一致）；
+  CI 矩阵与发布工作流的 Node 从 22 提到 `^24.22.3`。
+- `@deepseek-ai/dsh-*` 的 peer/dev 依赖全部跟到 `0.3.0-rc.1`，`@deepseek-ai/cordis` 跟到 4.2.0；
+  移除宿主已删除的 `@deepseek-ai/dsh-invariants`，补齐 `dsh-attachment`、`dsh-session-data`、
+  `dsh-client-ui-renderer`、`dsh-error`、`dsh-host-webserver` 的精确镜像。
+- React 19：devDependencies 的 `react`/`react-dom` 钉 19.3.1、`@types/react(-dom)` 用 `~19.3`，
+  peerDependencies 的 React 要求收紧为 `^19.3.1`；客户端 esbuild 构建保持 external。
+- `presets/gitee.patch.yml` 跟 0.3 的 `tool-subagent` 配置键：`modelSelectionSettings` → `modelSelection`，
+  删除已移除的 `backgroundMode`（0.3 下被静默忽略，模型选择会无声关闭）。
+
+### 修复
+
+- 无进程级直连 MCP 客户端时的文档取数降级路径改用 0.3 的 `tools.execute` 批量契约
+  （`calls` → `results`），旧单调用形状在 0.3 已不存在。
+- `session/disposed` 监听改为单参（0.3 只传 session）；`webServer.register` 显式声明
+  `auth: 'required'`（0.3 默认已是 required，写明避免依赖默认值）。
+- 冒烟增加 `engines.node` 断言，防止版本声明再次漂移。
+
+### 兼容性
+
+- 支持范围：DSH `^0.3.0-rc.1`（0.3.x），Node `^24.22.3 || >=26.13.1`；不兼容 0.2.x。
+- 旧发布版 0.5.6（npm）仍针对 DSH `^0.2.0-rc.2`，需继续用旧宿主者留在 0.5.6。
+
 ## [0.5.6] - 2026-11-10
 
 **桌面版修复：拉起子智能体失败**。0.5.5 在桌面版（应用内置 DSH）上报

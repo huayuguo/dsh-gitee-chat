@@ -38,7 +38,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '^24.22.3'
           cache: pnpm
 
       # pnpm-workspace.yaml 里的键（autoInstallPeers: false / allowBuilds.esbuild: true）

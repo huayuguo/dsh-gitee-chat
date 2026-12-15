@@ -665,6 +665,11 @@ async function main() {
   }
   assertFollows('engines.dsh', pkg.engines?.dsh ?? '')
 
+  // ⑦c **engines.node 必须跟上宿主的 Node 要求**（DSH 0.3 起 = ^24.22.3 || >=26.13.1）。
+  // 之前有过「增量声称落盘、实际没落盘」的教训，这条把声明钉死，防止再漂。
+  assert.equal(pkg.engines?.node, '^24.22.3 || >=26.13.1',
+    'engines.node 应为 ^24.22.3 || >=26.13.1（与 DSH 0.3 宿主的 Node 要求一致）')
+
   // ⑦b **每个 dsh peer 都必须真的在 harness 闭包里解析得到。**
   //
   // 为什么单列一条：⑦ 只比对**版本范围**，不比对**包还在不在**。0.2.0-rc.2 删掉了
@@ -1715,7 +1720,7 @@ process.stdin.on('data', (chunk) => {
   console.log('  ✓ 服务只有旧 read() → null（复现 0.1.7 升级现场，不得静默 false）')
 
   // 会话销毁后清理
-  hostCtx.emit('session/disposed', null, { id: 'sess-gitee' })
+  hostCtx.emit('session/disposed', { id: 'sess-gitee' })
   const sAfterDispose = await call(handler, { method: 'GET', url: '/api/gitee-chat/session?sessionId=sess-gitee' })
   assert.equal(sAfterDispose.json.gitee, null, '会话销毁后应回到未知')
   console.log('  ✓ 会话销毁后清理（不残留判定）')
@@ -3162,9 +3167,10 @@ process.stdin.on('data', (chunk) => {
       })
       const seen = []
       const fakeTools = {
-        async execute(exec) {
-          seen.push({ name: exec.name, args: exec.arguments, hasAgent: exec.agent !== undefined })
-          return { isError: false, value: { content: [{ type: 'text', text: topPayload }] } }
+        async execute(input) {
+          const call = input.calls[0]
+          seen.push({ name: call.name, args: JSON.parse(call.arguments), hasAgent: input.agent !== undefined })
+          return { results: [{ callId: call.id, result: { isError: false, value: { content: [{ type: 'text', text: topPayload }] } } }] }
         },
       }
       const docsClient = createMcpDocs({
@@ -3214,12 +3220,14 @@ process.stdin.on('data', (chunk) => {
         return {
           seen,
           tools: {
-            async execute(exec) {
-              seen.push(exec)
-              const text = exec.name.endsWith('list_enterprises')
+            async execute(input) {
+              const call = input.calls[0]
+              const args = JSON.parse(call.arguments)
+              seen.push({ name: call.name, arguments: args })
+              const text = call.name.endsWith('list_enterprises')
                 ? JSON.stringify({ total_count: enterprises.length, data: enterprises.map((id) => ({ id })) })
                 : JSON.stringify({ total_count: 1, data: [{ node_id: 1, name: 'a.md', file_type: 0 }] })
-              return { isError: false, value: { content: [{ type: 'text', text }] } }
+              return { results: [{ callId: call.id, result: { isError: false, value: { content: [{ type: 'text', text }] } } }] }
             },
           },
         }
@@ -3291,14 +3299,20 @@ process.stdin.on('data', (chunk) => {
         {
           const seen = []
           const badTools = {
-            async execute(exec) {
-              seen.push(exec)
+            async execute(input) {
+              const call = input.calls[0]
+              seen.push({ name: call.name, arguments: JSON.parse(call.arguments) })
               // 桥接层的错误信封：文本在**顶层 content**（不是 value.content），照抄线上的形状。
               return {
-                isError: true,
-                content: [{
-                  type: 'text',
-                  text: 'Error: [api_error] API returned error status: 401 (code: 401, details: 企业未授权此应用进行访问)',
+                results: [{
+                  callId: call.id,
+                  result: {
+                    isError: true,
+                    content: [{
+                      type: 'text',
+                      text: 'Error: [api_error] API returned error status: 401 (code: 401, details: 企业未授权此应用进行访问)',
+                    }],
+                  },
                 }],
               }
             },
@@ -3493,23 +3507,29 @@ process.stdin.on('data', (chunk) => {
       const repoClient = createMcpDocs({
         agentOf: () => ({ marker: 'agent' }),
         tools: () => ({
-          async execute(exec) {
-            seen.push(exec)
+          async execute(input) {
+            const call = input.calls[0]
+            seen.push({ name: call.name, arguments: JSON.parse(call.arguments) })
             return {
-              isError: false,
-              value: {
-                content: [{
-                  type: 'text',
-                  text: JSON.stringify({
-                    total_count: 2,
-                    data: [
-                      // 真实抓到的形状：**name 与 path 不一样**（用 name 拼地址会 404）
-                      { id: 9400001, name: 'demo-docs', path: 'docs', path_with_namespace: 'example-org/docs', public: 0, wiki_enabled_with_content: true },
-                      { id: 9400002, name: 'demo-base', path: 'demo-base', path_with_namespace: 'example-org/demo-base', public: 0, wiki_enabled_with_content: false },
-                    ],
-                  }),
-                }],
-              },
+              results: [{
+                callId: call.id,
+                result: {
+                  isError: false,
+                  value: {
+                    content: [{
+                      type: 'text',
+                      text: JSON.stringify({
+                        total_count: 2,
+                        data: [
+                          // 真实抓到的形状：**name 与 path 不一样**（用 name 拼地址会 404）
+                          { id: 9400001, name: 'demo-docs', path: 'docs', path_with_namespace: 'example-org/docs', public: 0, wiki_enabled_with_content: true },
+                          { id: 9400002, name: 'demo-base', path: 'demo-base', path_with_namespace: 'example-org/demo-base', public: 0, wiki_enabled_with_content: false },
+                        ],
+                      }),
+                    }],
+                  },
+                },
+              }],
             }
           },
         }),

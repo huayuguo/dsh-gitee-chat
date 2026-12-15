@@ -658,7 +658,7 @@ export function apply(ctx: any, config?: Config): void {
   ctx.effect(() => ctx.on('agent-preset/selected', (sessionId: string, agentPreset: string) => {
     sessionPresets.set(sessionId, agentPreset)
   }))
-  ctx.effect(() => ctx.on('session/disposed', (_this: unknown, session: { id: string }) => {
+  ctx.effect(() => ctx.on('session/disposed', (session: { id: string }) => {
     sessionPresets.delete(session.id)
   }))
 
@@ -1290,7 +1290,7 @@ export function apply(ctx: any, config?: Config): void {
     subagentRun: (runId: string) => prSubagent.get(runId),
     subagentCancel: (runId: string) => prSubagent.cancel(runId),
   })
-  ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler }))
+  ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler, auth: 'required' }))
 
   // 把能力交给 agent 平面。**这是本文件唯一对外的东西**——
   // 工具、人格注入、门禁都在 `./agent` 里，只在挂了那一行的 preset 生效。

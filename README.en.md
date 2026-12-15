@@ -56,7 +56,7 @@ changes the tier immediately.
 
 ## Install
 
-Requires DSH `^0.2.0-rc.2`, Node `^22.19 || >=24`.
+Requires DSH `^0.3.0-rc.1`, Node `^24.22.3 || >=26.13.1`.
 
 <!-- parity:install:begin —— 两条线只在这一段分叉（装法），其余正文逐字一致 -->
 ```sh
@@ -67,8 +67,8 @@ dsh plugin --profile desktop add dsh-gitee-chat
 | Source | Command | When to use |
 |---|---|---|
 | **npm registry** | `dsh plugin --profile desktop add dsh-gitee-chat` | Default |
-| GitHub Release asset | `dsh plugin --profile desktop add "https://github.com/huayuguo/dsh-gitee-chat/releases/download/v0.5.5/dsh-gitee-chat-0.5.5.tgz"` | When npm is unreachable |
-| Direct from git | `dsh plugin --profile desktop add "git+https://github.com/huayuguo/dsh-gitee-chat.git#v0.5.5"` | Pin a tag |
+| GitHub Release asset | `dsh plugin --profile desktop add "https://github.com/huayuguo/dsh-gitee-chat/releases/download/v0.5.7/dsh-gitee-chat-0.5.7.tgz"` | When npm is unreachable |
+| Direct from git | `dsh plugin --profile desktop add "git+https://github.com/huayuguo/dsh-gitee-chat.git#v0.5.7"` | Pin a tag |
 
 **From source** (development, code changes):
 

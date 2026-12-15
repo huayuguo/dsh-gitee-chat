@@ -56,15 +56,26 @@ export class DocError extends Error {
   }
 }
 
+/** DSH 0.3 起 `tools.execute` 的批量输入：一条模型工具调用（`arguments` 是原始 JSON 文本）。 */
+export interface ToolCallInput {
+  readonly type: 'tool-call'
+  readonly id: string
+  readonly name: string
+  readonly arguments: string
+}
+
+/** `tools.execute` 的批量返回（每条调用按输入顺序给一个结果）。 */
+export interface ToolBatchLike {
+  readonly results: readonly { readonly callId: string; readonly result: ToolExecutionLike }[]
+}
+
 /** `ctx.tools` 的最小可用表面（只取我们要用的那个方法）。 */
 export interface ToolsService {
-  execute(exec: {
-    callId: string
-    name: string
-    arguments: unknown
+  execute(input: {
+    calls: readonly ToolCallInput[]
     agent?: unknown
     signal: AbortSignal
-  }): Promise<ToolExecutionLike>
+  }): Promise<ToolBatchLike>
 }
 
 /** `tools.execute` 的返回（成功/失败两态，见 tools 服务契约）。 */
@@ -462,6 +473,31 @@ export function createMcpDocs(deps: McpDocDeps) {
   let seq = 0
 
   /**
+   * 调一次工具，取回这一条调用的结果。
+   *
+   * DSH 0.3 起 `ctx.tools.execute` 吃的是**批量**输入（`calls` 数组）并回批量结果；
+   * 0.2 的单调用形状（`{ callId, name, arguments }`）已不存在。这里按一条调用包一层，
+   * 从返回里按 callId 取回对应结果，其余调用方看到的仍是单条结果。
+   */
+  async function executeOne(
+    tools: ToolsService,
+    name: string,
+    args: unknown,
+    agent: unknown,
+    signal: AbortSignal,
+  ): Promise<ToolExecutionLike> {
+    const callId = `gitee-chat-docs-${Date.now()}-${seq++}`
+    const batch = await tools.execute({
+      calls: [{ type: 'tool-call', id: callId, name, arguments: JSON.stringify(args) }],
+      agent,
+      signal,
+    })
+    const settled = batch.results.find((row) => row.callId === callId) ?? batch.results[0]
+    if (settled === undefined) throw new DocError('bad-response', `tools.execute 没有返回 ${name} 的结果`)
+    return settled.result
+  }
+
+  /**
    * 问一次 MCP：**这个 token 看得见哪些企业**（`list_enterprises`）。
    *
    * 只有 flag / 环境变量 / 本地配置三处都没指定时才会走到这里 —— 它是「照 gq 的规矩
@@ -478,13 +514,7 @@ export function createMcpDocs(deps: McpDocDeps) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, 20_000))
     try {
-      const result = await tools.execute({
-        callId: `gitee-chat-docs-enterprises-${Date.now()}-${seq++}`,
-        name,
-        arguments: {},
-        agent,
-        signal: controller.signal,
-      })
+      const result = await executeOne(tools, name, {}, agent, controller.signal)
       const record = asRecord(unwrapToolResult(name, result)) ?? {}
       return arr(record.data ?? record.list ?? record.enterprises)
         .map((item) => num(asRecord(item)?.id))
@@ -561,13 +591,7 @@ export function createMcpDocs(deps: McpDocDeps) {
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     let result: ToolExecutionLike
     try {
-      result = await tools.execute({
-        callId: `gitee-chat-docs-${Date.now()}-${seq++}`,
-        name,
-        arguments: { enterprise_id: enterprise.id, ...args },
-        agent,
-        signal: controller.signal,
-      })
+      result = await executeOne(tools, name, { enterprise_id: enterprise.id, ...args }, agent, controller.signal)
     } catch (error) {
       if ((error as Error)?.name === 'AbortError') {
         throw new DocError('timeout', `调用 MCP 工具 ${name} 超时（${timeoutMs}ms）。`)

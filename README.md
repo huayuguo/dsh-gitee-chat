@@ -47,7 +47,7 @@ Gitee 云端的角色与项目关系**推导：企业拥有者/超管/管理员 
 
 ## 安装
 
-要求：DSH `^0.2.0-rc.2`，Node `^22.19 || >=24`。
+要求：DSH `^0.3.0-rc.1`，Node `^24.22.3 || >=26.13.1`。
 
 <!-- parity:install:begin —— 两条线只在这一段分叉（装法），其余正文逐字一致 -->
 ```sh
@@ -58,8 +58,8 @@ dsh plugin --profile desktop add dsh-gitee-chat
 | 来源 | 命令 | 什么时候用 |
 |---|---|---|
 | **npm 官方源** | `dsh plugin --profile desktop add dsh-gitee-chat` | 默认 |
-| GitHub Release 附件 | `dsh plugin --profile desktop add "https://github.com/huayuguo/dsh-gitee-chat/releases/download/v0.5.5/dsh-gitee-chat-0.5.5.tgz"` | 直连 npm 不稳时 |
-| git 直装 | `dsh plugin --profile desktop add "git+https://github.com/huayuguo/dsh-gitee-chat.git#v0.5.5"` | 想跟某个 tag |
+| GitHub Release 附件 | `dsh plugin --profile desktop add "https://github.com/huayuguo/dsh-gitee-chat/releases/download/v0.5.7/dsh-gitee-chat-0.5.7.tgz"` | 直连 npm 不稳时 |
+| git 直装 | `dsh plugin --profile desktop add "git+https://github.com/huayuguo/dsh-gitee-chat.git#v0.5.7"` | 想跟某个 tag |
 
 **本地源码**（开发、改代码）：
 
