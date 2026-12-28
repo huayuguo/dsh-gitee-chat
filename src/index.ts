@@ -1087,12 +1087,32 @@ export function apply(ctx: any, config?: Config): void {
       const bySession = new Map<string, { id: string; title: string }>()
       try {
         const registry = ctx.get('workspaceRegistry') as
-          | { list?: () => Array<{ id?: string; path?: string; title?: string; sessionIds?: readonly string[] }> }
+          | {
+            list?: () => Array<{
+              id?: string
+              title?: string
+              defaultEnvironmentId?: string
+              /** DSH 0.4 移除了 Workspace.path；旧宿主才可能有这个字段。 */
+              path?: string
+              sessionIds?: readonly string[]
+            }>
+            environments?: { mainDirectory?: (id: string) => string }
+          }
           | undefined
+        const environments = registry?.environments
         for (const workspace of registry?.list?.() ?? []) {
           const id = typeof workspace.id === 'string' ? workspace.id : ''
           const title = typeof workspace.title === 'string' ? workspace.title : ''
-          const path = typeof workspace.path === 'string' ? workspace.path : ''
+          let path = ''
+          try {
+            // DSH 0.4：工作区拥有环境，目录改为 defaultEnvironmentId → mainDirectory。
+            path = typeof workspace.defaultEnvironmentId === 'string'
+              && typeof environments?.mainDirectory === 'function'
+              ? environments.mainDirectory(workspace.defaultEnvironmentId)
+              : (typeof workspace.path === 'string' ? workspace.path : '')
+          } catch {
+            path = typeof workspace.path === 'string' ? workspace.path : ''
+          }
           if (path !== '') byPath.set(path, { id, title })
           for (const sessionId of workspace.sessionIds ?? []) {
             if (typeof sessionId === 'string' && sessionId !== '') bySession.set(sessionId, { id, title })

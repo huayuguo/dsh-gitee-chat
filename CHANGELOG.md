@@ -3,6 +3,33 @@
 本文件记录 dsh-gitee-chat 的版本变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)；日期为本地（Asia/Shanghai）日期。
 
+## [0.5.8] - 2026-12-28
+
+**适配 DSH 0.4.0-rc.1**。DSH 0.4 移除了 workflow / Ralph 工具与 workflowEngine 服务，
+工作区改由「环境」持有目录（`Workspace.path` 移除），Cordis 跟到 4.3；本版把版本声明、
+开发依赖、preset 与运行期调用点一起跟到 0.4，**不再支持 0.3.x 及更早宿主**
+（仓库政策：跟随最新 DSH）。
+
+### 变更
+
+- `engines.dsh` → `^0.4.0-rc.1`（Node 要求不变：`^24.22.3 || >=26.13.1`）；
+  `@deepseek-ai/dsh-*` 的 peer/dev 依赖全部跟到 `0.4.0-rc.1`，
+  `@deepseek-ai/cordis` 跟到 4.3.0，`cordis-plugin-include` / `cordis-plugin-loader` 跟到 1.3.0。
+- `presets/gitee.patch.yml` 跟着 DSH 0.3.0-rc.3 的 workflow/Ralph 移除：删掉已不存在的
+  `dsh-workflow-ptc`、`dsh-tool-workflow`、`dsh-tool-ralph` 三行和只服务它们的
+  `workflowEngine` 隔离分组；委派工具行改为直接挂在 preset 下（同 0.4 standard preset）。
+
+### 修复
+
+- `listSessions` 解析工作区目录改用 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`
+  （DSH 0.4 移除了 `Workspace.path`），会话投递清单的工作区名不再丢失。
+- 冒烟脚本的 Node 要求提示同步到「DSH 0.4 宿主」。
+
+### 兼容性
+
+- 支持范围：DSH `^0.4.0-rc.1`（0.4.x），Node `^24.22.3 || >=26.13.1`；不兼容 0.3.x 及更早。
+- 旧发布版 0.5.7（npm）仍针对 DSH `^0.3.0-rc.1`，需继续用 0.3 宿主者留在 0.5.7。
+
 ## [0.5.7] - 2026-12-15
 
 **适配 DSH 0.3.0-rc.1**。DSH 0.3 要求 Node 24.22.3+、客户端切到 React 19、

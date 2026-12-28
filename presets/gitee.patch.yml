@@ -190,75 +190,55 @@
           # registered once. This preset contributes the delegation TOOLS, which resolve
           # that host registry.
           #
-          # `workflows` is different — nothing outside an agent reads it — so every row
-          # that reaches it shares one entry-local realm here, and a consumer left
-          # outside would resolve a host registry this preset does not populate.
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          # DSH 0.3.0-rc.3 removed the workflow and Ralph tools (and the workflowEngine
+          # service), so this preset no longer groups delegation behind that realm;
+          # the rows sit directly under the preset like the 0.4 standard preset.
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+
+          # DSH 0.2.1-rc.3 folded `list_agents` into `@deepseek-ai/dsh-tool-subagent-control`
+          # (that version exports only ".", so the old `…/list-agents` subpath no longer
+          # imports). A row whose import fails has no fiber, and the registry reports the
+          # WHOLE preset as broken — the preset then silently disappears from the
+          # new-session picker. Hence only the package root here: rc.3 provides the tool
+          # from it, and on an older runtime the row simply contributes nothing.
+
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
             config:
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
 
-              # DSH 0.2.1-rc.3 folded `list_agents` into `@deepseek-ai/dsh-tool-subagent-control`
-              # (that version exports only ".", so the old `…/list-agents` subpath no longer
-              # imports). A row whose import fails has no fiber, and the registry reports the
-              # WHOLE preset as broken — the preset then silently disappears from the
-              # new-session picker. Hence only the package root here: rc.3 provides the tool
-              # from it, and on an older runtime the row simply contributes nothing.
+          # Fork omits model selection so provider/model stay equal to the parent and
+          # the inherited history remains eligible for KV Cache reuse. This preset
+          # keeps fork continuable; parent and child inherit the same messaging tool,
+          # while the parent id and return guidance follow the inherited history.
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
 
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  modelSelection: true
+          # Production dsh does not install these optional providers. Install the
+          # matching Bundle in this Profile and restart the Host, then copy this
+          # preset and remove `disabled` from the matching tool row. Host availability
+          # alone grants no tool.
+          - id: tool-subagent-codex
+            name: '@deepseek-ai/dsh-tool-subagent'
+            disabled: true
+            config:
+              provider: codex
+              toolName: subagent_codex
+              maxDepth: provider-managed
 
-              # Fork omits model selection so provider/model stay equal to the parent and
-              # the inherited history remains eligible for KV Cache reuse. This preset
-              # keeps fork continuable; parent and child inherit the same messaging tool,
-              # while the parent id and return guidance follow the inherited history.
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-
-              # Production dsh does not install these optional providers. Install the
-              # matching Bundle in this Profile and restart the Host, then copy this
-              # preset and remove `disabled` from the matching tool row. Host availability
-              # alone grants no tool.
-              - id: tool-subagent-codex
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: codex
-                  toolName: subagent_codex
-                  maxDepth: provider-managed
-
-              - id: tool-subagent-claude-code
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: claude-code
-                  toolName: subagent_claude_code
-                  maxDepth: provider-managed
-
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
-
-              - id: tool-ralph
-                name: '@deepseek-ai/dsh-tool-ralph'
-                config:
-                  subagentProvider: spawn
-                  maxRounds: 64
+          - id: tool-subagent-claude-code
+            name: '@deepseek-ai/dsh-tool-subagent'
+            disabled: true
+            config:
+              provider: claude-code
+              toolName: subagent_claude_code
+              maxDepth: provider-managed
 
           # ── remaining model-facing rows ─────────────────────────────────────────────
 

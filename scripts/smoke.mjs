@@ -204,6 +204,9 @@ function fakeCtx() {
     get(serviceName) {
       if (serviceName === 'webStartup') return rec.webStartup
       if (serviceName === 'webRuntime') return rec.webRuntime
+      if (rec.services !== undefined && Object.prototype.hasOwnProperty.call(rec.services, serviceName)) {
+        return rec.services[serviceName]
+      }
       if (serviceName === 'agentPresets') {
         // **0.1.7 的服务形状**（DESIGN.md §30）：读声明文本是 `readDocument(id)` →
         // `{ content }`，读结构化行是 `compositionInventory()`。0.1.6 及以前那个
@@ -665,10 +668,10 @@ async function main() {
   }
   assertFollows('engines.dsh', pkg.engines?.dsh ?? '')
 
-  // ⑦c **engines.node 必须跟上宿主的 Node 要求**（DSH 0.3 起 = ^24.22.3 || >=26.13.1）。
+  // ⑦c **engines.node 必须跟上宿主的 Node 要求**（DSH 0.3/0.4 = ^24.22.3 || >=26.13.1）。
   // 之前有过「增量声称落盘、实际没落盘」的教训，这条把声明钉死，防止再漂。
   assert.equal(pkg.engines?.node, '^24.22.3 || >=26.13.1',
-    'engines.node 应为 ^24.22.3 || >=26.13.1（与 DSH 0.3 宿主的 Node 要求一致）')
+    'engines.node 应为 ^24.22.3 || >=26.13.1（与 DSH 0.4 宿主的 Node 要求一致）')
 
   // ⑦b **每个 dsh peer 都必须真的在 harness 闭包里解析得到。**
   //
@@ -845,6 +848,25 @@ async function main() {
   const ctx = { tools: agentCtx.rec.tools, rec: agentCtx.rec }
   const promptContexts = agentCtx.rec.promptContexts
   const handler = hostCtx.rec.routes[0].handler
+
+  // ══ 4a. DSH 0.4 工作区环境：/sessions 的工作区名来自 environments.mainDirectory ══
+  hostCtx.rec.services = {
+    sessions: { list: () => [{ id: 'sess-env-1', header: { title: '环境会话', cwd: '/repo/alpha' } }] },
+    workspaceRegistry: {
+      list: () => [{ id: 'ws-env-1', title: 'Alpha 工作区', defaultEnvironmentId: 'env-1', sessionIds: ['sess-env-1'] }],
+      environments: { mainDirectory: (id) => (id === 'env-1' ? '/repo/alpha' : '') },
+    },
+  }
+  try {
+    const sessionsRoute = await call(handler, { method: 'GET', url: '/api/gitee-chat/sessions' })
+    assert.equal(sessionsRoute.status, 200, `/sessions 应返回 200，实际 ${sessionsRoute.status}`)
+    const row = sessionsRoute.json?.items?.[0]
+    assert.equal(row?.workspaceId, 'ws-env-1', 'DSH 0.4 工作区：defaultEnvironmentId → mainDirectory 应能解析出工作区')
+    assert.equal(row?.workspaceTitle, 'Alpha 工作区')
+    console.log('  ✓ 会话清单：工作区目录经 defaultEnvironmentId → environments.mainDirectory 解析（DSH 0.4）')
+  } finally {
+    delete hostCtx.rec.services
+  }
 
   // ══ 4b. 公开 gateway（DESIGN.md §37）════════════════════════════════════
   //
